@@ -3,6 +3,14 @@
 A backend service that integrates data from multiple external systems (CRM, Support)
 and exposes a unified API for accessing customer activities.
 
+> **Note:** This is a learning project built as part of a technical assessment.
+> It may not be perfect or production-ready, but it reflects my honest understanding
+> of backend engineering principles. I used Claude (Anthropic's AI) for syntax help,
+> concept explanations, README documentation and scaling suggestions — while writing and understanding
+> every line of code myself.
+
+---
+
 ## Tech Stack
 
 - **FastAPI** — web framework
@@ -44,8 +52,8 @@ unified-activity-service/
 
 **1. Clone the repository**
 ```bash
-git clone <your-repo-url>
-cd unified-activity-service
+git clone https://github.com/anjeelupreti/unified_activity_center.git
+cd unified_activity_center
 ```
 
 **2. Create and activate a virtual environment**
@@ -178,10 +186,15 @@ curl "http://localhost:8000/activities?type=ticket"
 
 The service handles the following failure scenarios gracefully:
 
-- **External API failure** — if a fetch fails, the error is logged and the sync continues with the remaining systems. The endpoint still returns a success response with error details in the results.
-- **Missing or malformed fields** — records with missing required fields (like id) are skipped silently.
-- **Orphaned activities** — activities referencing a customer_id not present locally are still stored, avoiding data loss.
-- **Duplicate records** — running `/sync` multiple times will not create duplicates. The service uses an upsert pattern — existing records are updated, new ones are inserted.
+- **External API failure** — if a fetch fails, the error is logged and sync
+  continues with remaining systems. The endpoint still returns a success
+  response with error details in the results.
+- **Missing or malformed fields** — records with missing required fields
+  are skipped without crashing the sync.
+- **Orphaned activities** — activities referencing a customer not present
+  locally are still stored to avoid data loss.
+- **Duplicate records** — running `/sync` multiple times will not create
+  duplicates. The service uses an upsert pattern to ensure idempotency.
 
 ---
 
@@ -190,7 +203,7 @@ The service handles the following failure scenarios gracefully:
 ### 1. Scaling the System
 
 For millions of daily activities, I would move away from synchronous
-processing and introduce a message queue (e.g. Redis + Celery).
+processing and introduce a message queue (e.g. Redis + Celery or AWS SQS).
 The /sync endpoint would publish a job to the queue instead of doing the
 work directly, and worker processes would handle fetching and storing in
 the background.
@@ -216,10 +229,10 @@ support_client.py) responsible only for fetching and returning raw data.
 The sync service then normalizes that raw data into the shared internal
 schema (Customer, Activity).
 
-To add ERPNext for example, I would create erp_client.py with a
-fetch function, then map its fields to the Activity model in sync.py.
-No other part of the system needs to change. This follows the
-Open/Closed Principle — open for extension, closed for modification.
+To add ERPNext for example, I would create erp_client.py with a fetch
+function, then map its fields to the Activity model in sync.py. No other
+part of the system needs to change. This follows the Open/Closed Principle
+— open for extension, closed for modification.
 
 ---
 
@@ -230,7 +243,7 @@ it gets updated, if not it gets inserted. This handles basic updates from
 external systems on each sync run.
 
 For deletions, the external system would return fewer records than
-previously synced. To handle this properly, I would track a last_synced_at 
+previously synced. To handle this properly, I would track a last_synced_at
 timestamp and compare the set of returned IDs against what is stored
 locally. Records no longer present in the external system could either be
 soft-deleted (marking them inactive) or flagged for review rather than
@@ -250,3 +263,22 @@ than waiting for the next sync cycle.
 - SQLite is used for simplicity. In production this would be replaced
   with PostgreSQL.
 - No authentication is implemented as it was not part of the requirements.
+- AI classification (bonus task) was not implemented in this submission.
+
+---
+
+## Honest Reflection
+
+This was my first time building a service of this kind end to end.
+There are things I would improve given more time — stronger test coverage,
+pagination on list endpoints, and switching to PostgreSQL with proper
+migrations via Alembic.
+
+I used Claude (by Anthropic) as a learning aid throughout — to understand
+concepts like dependency injection, the upsert pattern, and async HTTP
+clients, and to get suggestions on architecture and scaling. The code was
+written and understood by me, not generated blindly.
+
+I believe in being transparent about how I work and what I used.
+If anything in this project is unclear or could be done better,
+I am genuinely open to feedback.
